@@ -1,0 +1,37 @@
+name: live
+on:
+  schedule:
+    - cron: "17 * * * *" # every hour; GitHub may start it a little late
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: live
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.page.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Collect the news
+        run: python3 collect.py site/live.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Save the list
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "News list" site/live.json
+          git pull -q --rebase
+          git push -q
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: page
+        uses: actions/deploy-pages@v5

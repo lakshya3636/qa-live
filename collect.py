@@ -54,6 +54,15 @@ def ms(t):
     return int(dt.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp() * 1000)
 
 
+def notes(h):
+    """Release notes as short plain lines: the page picks its main points from them without asking GitHub again."""
+    h = re.sub(r"<(pre|table|script|style)\b.*?</\1>", "", h or "", flags=re.S | re.I)
+    h = re.sub(r"<li\b[^>]*>\s*(<p\b[^>]*>)?\s*", "\n- ", re.sub(r"<h[1-6]\b[^>]*>\s*", "\n\n## ", h, flags=re.I), flags=re.I)
+    h = re.sub(r"<[^>]+>", "", re.sub(r"</?(p|ul|ol|div|br|h[1-6]|blockquote)\b[^>]*>", "\n\n", h, flags=re.I))
+    h = re.sub(r"\n\s*\n", "\n\n", re.sub(r"[ \t]+", " ", h)).strip()
+    return h if len(h) < 1800 else h[:1800].rsplit("\n", 1)[0]
+
+
 def feed(src, url, kind="article", each=8, tool=""):
     out = []
     for e in [x for x in ET.fromstring(raw(url)).iter() if x.tag.split("}")[-1] in ("item", "entry")]:
@@ -77,6 +86,7 @@ def feed(src, url, kind="article", each=8, tool=""):
         x = {"src": src, "kind": kind, "qa": 1, "name": name, "url": link, "t": int(t.timestamp() * 1000), "g": tags[:10],
              "about": clean(v.get("description") or v.get("summary") or v.get("content"))[:220]}
         if tool:
+            x["rn"] = notes(v.get("content"))
             if re.search(r"nightly|alpha|beta|\brc|canary|preview|@\w+/", name, re.I):
                 continue
             x["name"] = name if name.lower().startswith(tool) else tool + " " + name
